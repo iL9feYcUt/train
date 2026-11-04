@@ -12,7 +12,7 @@ const MELODY_FILES = {
 const BROADCAST_PLATFORMS = [20, 21, 22, 23];
 const BROADCAST_DELAY_MS = 7000; // メロディ開始から放送開始までの遅延
 const MELODY_DUCK_LEAD_MS = 2000; // 放送開始の何秒前からメロディを下げるか
-const MELODY_DUCK_VOLUME = 0.4;
+const MELODY_DUCK_VOLUME = 0.3;
 const MELODY_FADE_MS = 50;
 
 // ---- 状態管理 ----
@@ -735,6 +735,26 @@ function buildReturnTrainDetailParts(train) {
     return parts;
 }
 
+// 停車中放送用の詳細案内。単独列車は車内案内を先に流す。
+function buildStandingTrainDetailParts(train) {
+    const names = getTrainServiceNames(train);
+    const destinations = getTrainDestinations(train);
+    const isCoupled =
+        (names.includes('はやぶさ') && names.includes('こまち')) ||
+        (names.includes('やまびこ') && names.includes('つばさ'));
+
+    // 併結列車は編成別の案内が必要なため、既存の詳細案内を使用する。
+    if (isCoupled) return buildReturnTrainDetailParts(train);
+
+    const parts = [];
+    const serviceName = names[0] || '';
+    const destination = destinations[0] || normalizeAudioFileName((train.destination || '').split(/[・·]/)[0]);
+    pushStandardCarGuideParts(parts, train, serviceName);
+    parts.push(['COSMOS/この電車は.mp3']);
+    pushStopsAndTerminalParts(parts, train, serviceName, destination);
+    return parts;
+}
+
 function buildReturnTrainCarCountParts(train) {
     const count = getCarCount(train);
     return count ? [[`COSMOS/car/${count}両編成で.mp3`]] : [];
@@ -840,7 +860,9 @@ function startEntryBroadcast(platform, arrival, returnTrain) {
     if (arrival.service !== '回送') parts.push(['COSMOS/折り返し.mp3']);
     buildTimeParts(returnTrain.time).forEach(part => parts.push(part));
     getTrainNameNumberDestParts(returnTrain).forEach(part => parts.push(part));
-    parts.push(['COSMOS/行です.mp3']);
+    parts.push([arrival.service !== '回送'
+        ? 'COSMOS/行となります.mp3'
+        : 'COSMOS/行です.mp3']);
     // 車両の整備案内は旅客列車からの折り返し時のみ流す。
     if (arrival.service !== '回送') parts.push(['COSMOS/車両の整備.mp3']);
 
@@ -872,12 +894,12 @@ function checkArrivals(boards) {
 
             if (broadcastState.arrivalScheduled.has(arrivalId)) return;
 
-            // 到着120秒前になったらスケジュール
-            if (msUntilArrival <= 120000 && msUntilArrival > 0) {
+            // 到着150秒前になったらスケジュール
+            if (msUntilArrival <= 150000 && msUntilArrival > 0) {
                 broadcastState.arrivalScheduled.add(arrivalId);
 
-                // 到着120秒前に開始
-                const startAt = arrivalMs - 120000;
+                // 到着150秒前に開始
+                const startAt = arrivalMs - 150000;
                 const delay = Math.max(0, startAt - now);
 
                 setTimeout(() => {
@@ -1117,7 +1139,7 @@ function startStandingBroadcast(platform, train) {
     buildTimeParts(train.time).forEach(part => parts.push(part));
     getTrainNameNumberDestParts(train).forEach(part => parts.push(part));
     parts.push(['COSMOS/行です.mp3']);
-    buildReturnTrainDetailParts(train).forEach(part => parts.push(part));
+    buildStandingTrainDetailParts(train).forEach(part => parts.push(part));
 
     broadcastState.active = true;
     startWithMelodyDucked(() => playPartsWithFallbacks(parts, onBroadcastFinished));

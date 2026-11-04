@@ -39,15 +39,15 @@ window.DEBUG_TRAINS = [
        }
      },
     {
-        platform: 20,
-        time: '',
-        service: 'はやぶさ',
+        platform: 21,
+        time: '23:09',
+        service: 'なすの',
         number: '8530E',
-        displayNumber: '115',
-        destination: '上野',
-        remarks: '自由席1~7号車',
+        displayNumber: '531',
+        destination: '小山',
+        remarks: '自由席1~8号車',
         carCount: '10両編成',
-        stops: '大宮・宇都宮・那須塩原・郡山・福島',
+        stops: '上野・大宮・小山',
         /*stopsByService: {
         はやぶさ: '上野・大宮・仙台・盛岡・新青森・新函館北斗',
         こまち: '上野・大宮・仙台・盛岡・雫石'
@@ -67,5 +67,5 @@ window.DEBUG_TRAINS = [
 ];
 // Current-time debug setting. Use an ISO 8601 value to start from a test time.
 // The simulated clock advances at real-time speed. Keep null to use real time.
-// Example: window.DEBUG_CURRENT_TIME = '2026-10-05T17:42:00+09:00';
+// Example: window.DEBUG_CURRENT_TIME = '2026-10-28T17:42:00+09:00';
 window.DEBUG_CURRENT_TIME = null;

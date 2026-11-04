@@ -604,7 +604,7 @@ ${visibleDepartures.map((train, trainIndex) => {
 // ============================================================
 
 // 各 scene の停車駅表示（最下段）を制御。
-// 列車が到着する117秒前〜30秒前の間、該当列車の停車駅表示を消し、
+// 列車が到着する147秒前〜30秒前の間、該当列車の停車駅表示を消し、
 // その部分に赤の点滅「列車がまいります」を中央揃えで表示する。
 // 到着時刻は kudari_timetable（着列車）の train_time を使用する。
 function startArrivalMonitor() {
@@ -615,7 +615,7 @@ function startArrivalMonitor() {
         ? JSON.parse(scene.dataset.arrivals)
         : [];
       const isArriving = arrivals.some((arrivalMs) =>
-        now >= arrivalMs - 117000 && now <= arrivalMs - 30000
+        now >= arrivalMs - 147000 && now <= arrivalMs - 30000
       );
 
 // 「列車がまいります」は最下段（最後の .stops-line）にのみ表示する。
