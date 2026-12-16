@@ -410,6 +410,8 @@ function buildStops(timetableList, serviceText) {
 
   const collectStops = (seg) => {
     const arr = (seg.timetable || [])
+      // APIの train_type が「通過」の駅は、停車駅案内に含めない。
+      .filter((t) => t.train_type !== '通過')
       .map((t) => t.station)
       .filter(Boolean)
       // 東京駅（発車駅）は含めない

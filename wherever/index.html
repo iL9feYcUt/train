@@ -309,6 +309,7 @@
             "JRE-IKST-104-01.mp3",
             "JRE-IKST-105-01.mp3",
             "JRE-IKST-105-02.mp3",
+            "JRE-IKST-105-03.mp3",
             "Airly.mp3",
             "せせらぎ.mp3",
             "twilight.mp3",
@@ -479,6 +480,8 @@
             "ｺﾞたき火B.mp3",
             "ｺﾞ俺たちの明日.mp3",
             "ｺﾞ今宵の月のように.mp3",
+            "ｺﾞGreat messenger.mp3",
+            "ｺﾞさらば青春の光.mp3",
             "私東横線上り.mp3",
             "私東横線下り.mp3",
             "私みなとみらい線上り.mp3",
@@ -791,7 +794,7 @@
             const nextWrap = document.createElement('span'); nextWrap.style.display='inline-flex'; nextWrap.style.alignItems='center'; nextWrap.style.paddingTop = '0px';
             const nextLabel = document.createElement('span'); nextLabel.textContent = '次は';
             const nextSel = document.createElement('select'); nextSel.id = 'cosmosNext';
-            ["東京","上野","大宮","小山","宇都宮","那須塩原","新白河","郡山","福島","白石蔵王","仙台","古川","くりこま高原","一ノ関","水沢江刺","北上","新花巻","盛岡","いわて沼宮内","二戸","八戸","七戸十和田","新青森","奥津軽いまべつ","木古内","新函館北斗","長万部","新小樽","熊谷","本庄早稲田","高崎","上毛高原","越後湯沢","ガーラ湯沢","浦佐","長岡","燕三条","新潟","安中榛名","軽井沢","佐久平","上田","長野","上越妙高","糸魚川","黒部宇奈月温泉","富山","新高岡","金沢","小松","加賀温泉","芦原温泉","福井","越前たけふ","敦賀"].forEach(n=>{const o=document.createElement('option'); o.value=n; o.textContent=n; nextSel.appendChild(o);});
+            ["東京","上野","大宮","小山","宇都宮","那須塩原","新白河","郡山","福島","白石蔵王","仙台","古川","くりこま高原","一ノ関","水沢江刺","北上","新花巻","盛岡","田沢湖","いわて沼宮内","二戸","八戸","七戸十和田","新青森","奥津軽いまべつ","木古内","新函館北斗","長万部","新小樽","熊谷","本庄早稲田","高崎","上毛高原","越後湯沢","ガーラ湯沢","浦佐","長岡","燕三条","新潟","安中榛名","軽井沢","佐久平","上田","長野","上越妙高","糸魚川","黒部宇奈月温泉","富山","新高岡","金沢","小松","加賀温泉","芦原温泉","福井","越前たけふ","敦賀"].forEach(n=>{const o=document.createElement('option'); o.value=n; o.textContent=n; nextSel.appendChild(o);});
             nextWrap.appendChild(nextLabel); nextWrap.appendChild(nextSel);
             cosmosUI.appendChild(nextWrap);
             nextSel.addEventListener('change', () => scheduleCosmosPreload(trackSelect.value));

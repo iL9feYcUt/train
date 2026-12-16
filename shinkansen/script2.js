@@ -396,6 +396,40 @@ function getCosmosPlaybackParts(trackNum, train) {
     return parts;
 }
 
+function getEnglishNumberDigits(train) {
+    const number = train.displayNumber || train.number || '';
+    const mainNumber = String(number).split('#', 1)[0];
+    const matches = mainNumber.match(/[0-9]+/g) || [];
+    const digits = matches.length
+        ? matches[matches.length - 1].slice(-3).replace(/^0+(?=\d)/, '')
+        : '';
+    return digits ? [...digits] : [];
+}
+
+// 折り返し旅客列車を案内する英語到着放送を組み立てる。
+function buildEnglishArrivalBroadcastParts(platform, train) {
+    const parts = [['COSMOS_en/attention.mp3']];
+    const serviceNames = (train.service || '').split(/[・·]/).filter(Boolean);
+    const destinations = getFinalDestinationsLocal(train.service, train.destination)
+        .map(normalizeAudioFileName);
+    const serviceIndexes = getForwardServiceIndexes(serviceNames);
+    const numberDigits = getEnglishNumberDigits(train);
+
+    serviceIndexes.forEach((serviceIndex, index) => {
+        const serviceName = serviceNames[serviceIndex];
+        const destination = destinations[serviceIndex];
+        if (serviceName) parts.push([`COSMOS_en/name/${serviceName}.mp3`]);
+        numberDigits.forEach((digit) => parts.push([`COSMOS_en/no/${digit}.mp3`]));
+        if (destination) parts.push([`COSMOS_en/for/${destination}.mp3`]);
+        if (index < serviceIndexes.length - 1) parts.push(['COSMOS_en/and.mp3']);
+    });
+
+    parts.push(['COSMOS_en/soonarrive.mp3']);
+    parts.push([`COSMOS_en/track/${platform}.mp3`]);
+    parts.push(['COSMOS_en/safety.mp3']);
+    return parts;
+}
+
 // ============================================================
 // 到着放送パーツ構築
 // ============================================================
@@ -690,8 +724,14 @@ function pushCoupledServiceGuideParts(parts, train, serviceName, destination, fr
     pushCarPart(parts, `${fromCar}号車から`);
     pushCarPart(parts, `${toCar}号車`);
     pushStopsAndTerminalParts(parts, train, serviceName, destination);
+    pushCoupledServiceDetailParts(parts, train, serviceName, allReserved, granCar, greenCar, freeSeatRemarks);
+}
+
+function pushCoupledServiceDetailParts(parts, train, serviceName, allReserved, granCar, greenCar, freeSeatRemarks, useThisTrainPhrase = false) {
     if (allReserved) {
-        parts.push([`COSMOS/car/${serviceName}号は.mp3`]);
+        parts.push([useThisTrainPhrase
+            ? 'COSMOS/この電車は.mp3'
+            : `COSMOS/car/${serviceName}号は.mp3`]);
         parts.push(['COSMOS/car/全車指定席.mp3']);
     }
     if (granCar) {
@@ -703,6 +743,32 @@ function pushCoupledServiceGuideParts(parts, train, serviceName, destination, fr
     pushCarPart(parts, `${greenCar}号車${allReserved ? 'です' : ''}`);
     if (freeSeatRemarks) pushFreeSeatParts(parts, freeSeatRemarks);
     pushNonSmokingOrBaggageCarNotice(parts, train);
+}
+
+function pushServiceNumberWithHaParts(parts, train) {
+    const digits = extractNumberDigits(train);
+    const numberParts = buildNoParts(digits.h, digits.t, digits.o);
+    const lastPart = numberParts.at(-1);
+    const lastNumber = Number(digits.o) || Number(digits.t) * 10 || Number(digits.h) * 100;
+    if (lastPart && lastNumber) {
+        lastPart.unshift(`COSMOS/no/${lastNumber}号は.mp3`);
+    }
+    numberParts.forEach(part => parts.push(part));
+}
+
+// 停車中放送の併結列車用。編成案内と詳細放送を済ませてから停車駅を案内する。
+function pushStandingCoupledServiceGuideParts(parts, train, serviceName, destination, fromCar, toCar, allReserved, granCar, greenCar, freeSeatRemarks) {
+    parts.push([`COSMOS/name/${serviceName}.mp3`]);
+    const digits = extractNumberDigits(train);
+    buildNoParts(digits.h, digits.t, digits.o).forEach(part => parts.push(part));
+    if (destination) parts.push([`COSMOS/stations_up/${destination}.mp3`]);
+    parts.push(['COSMOS/行は.mp3']);
+    pushCarPart(parts, `${fromCar}号車から`);
+    pushCarPart(parts, `${toCar}号車`);
+    pushCoupledServiceDetailParts(parts, train, serviceName, allReserved, granCar, greenCar, freeSeatRemarks, true);
+    parts.push([`COSMOS/name/${serviceName}.mp3`]);
+    pushServiceNumberWithHaParts(parts, train);
+    pushStopsAndTerminalParts(parts, train, serviceName, destination);
 }
 
 function buildReturnTrainDetailParts(train) {
@@ -743,8 +809,22 @@ function buildStandingTrainDetailParts(train) {
         (names.includes('はやぶさ') && names.includes('こまち')) ||
         (names.includes('やまびこ') && names.includes('つばさ'));
 
-    // 併結列車は編成別の案内が必要なため、既存の詳細案内を使用する。
-    if (isCoupled) return buildReturnTrainDetailParts(train);
+    if (isCoupled) {
+        const parts = [];
+        const hayabusaIndex = names.indexOf('はやぶさ');
+        const komachiIndex = names.indexOf('こまち');
+        const yamabikoIndex = names.indexOf('やまびこ');
+        const tsubasaIndex = names.indexOf('つばさ');
+
+        if (hayabusaIndex >= 0 && komachiIndex >= 0) {
+            pushStandingCoupledServiceGuideParts(parts, train, names[komachiIndex], destinations[komachiIndex], 11, 17, true, null, 11);
+            pushStandingCoupledServiceGuideParts(parts, train, names[hayabusaIndex], destinations[hayabusaIndex], 1, 10, true, 10, 9);
+        } else {
+            pushStandingCoupledServiceGuideParts(parts, train, names[tsubasaIndex], destinations[tsubasaIndex], 11, 17, true, null, 11);
+            pushStandingCoupledServiceGuideParts(parts, train, names[yamabikoIndex], destinations[yamabikoIndex], 1, 10, false, 10, 9, train.remarks);
+        }
+        return parts;
+    }
 
     const parts = [];
     const serviceName = names[0] || '';
@@ -781,6 +861,7 @@ function startReversibleFromNonRevenueArrivalBroadcast(platform, returnTrain) {
     buildReturnTrainCarCountParts(returnTrain).forEach(part => parts.push(part));
     parts.push(['COSMOS/まいります.mp3']);
     parts.push(['COSMOS/黄色い点字ブロック.mp3']);
+    buildEnglishArrivalBroadcastParts(platform, returnTrain).forEach(part => parts.push(part));
 
     broadcastState.active = true;
     startWithMelodyDucked(() => playPartsWithFallbacks(parts, onBroadcastFinished));
@@ -834,6 +915,7 @@ function startArrivalBroadcast(platform, arrival, returnTrain) {
         const returnTrainParts = getTrainNameNumberDestParts(returnTrain);
         returnTrainParts.forEach(p => parts.push(p));
         parts.push(['COSMOS/行となります.mp3']);
+        buildEnglishArrivalBroadcastParts(platform, returnTrain).forEach(p => parts.push(p));
     } else {
         // pattern 2: 回送電車となります
         parts.push(['COSMOS/回送電車となります.mp3']);
