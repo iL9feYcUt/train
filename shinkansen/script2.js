@@ -28,6 +28,27 @@ let departureMelodyAudio = null;
 let melodyFadeTimer = null;
 let melodyRestoreTimer = null;
 let activeBroadcastCount = 0;
+let departureBroadcastActive = false;
+let departureMelodyStartedAt = null;
+let pendingMelodySchedules = [];
+
+function markDepartureMelodyStarted() {
+    if (departureMelodyStartedAt !== null) return;
+    departureMelodyStartedAt = performance.now();
+    const schedules = pendingMelodySchedules;
+    pendingMelodySchedules = [];
+    schedules.forEach(({ callback, delay }) => {
+        setTimeout(callback, Math.max(0, delay - (performance.now() - departureMelodyStartedAt)));
+    });
+}
+
+function scheduleFromMelodyStart(callback, delay) {
+    if (departureMelodyStartedAt === null) {
+        pendingMelodySchedules.push({ callback, delay });
+        return;
+    }
+    setTimeout(callback, Math.max(0, delay - (performance.now() - departureMelodyStartedAt)));
+}
 
 function fadeDepartureMelody(targetVolume) {
     const audio = departureMelodyAudio;
@@ -1103,16 +1124,24 @@ function getRandomChoruses() {
 
 function playDepartureMelody(platform, onComplete) {
     const url = MELODY_FILES[platform];
-    if (!url) { onComplete(); return; }
+    if (!url) { markDepartureMelodyStarted(); onComplete(); return; }
 
     const choruses = getRandomChoruses();
     const audio = new Audio(url);
     audio.preload = 'auto';
     audio.loop = true; // 複数コーラスの場合にループ
     audio.volume = 1;
+    departureMelodyStartedAt = null;
+    pendingMelodySchedules = [];
     departureMelodyAudio = audio;
 
     let completed = false;
+    let playbackStarted = false;
+    const notifyStarted = () => {
+        if (playbackStarted) return;
+        playbackStarted = true;
+        markDepartureMelodyStarted();
+    };
     const finish = () => {
         if (completed) return;
         completed = true;
@@ -1134,16 +1163,21 @@ function playDepartureMelody(platform, onComplete) {
 
     const startPlayback = () => {
         const duration = audio.duration;
-        if (!duration || isNaN(duration)) { finish(); return; }
-        audio.play().catch(() => finish());
+        if (!duration || isNaN(duration)) { notifyStarted(); finish(); return; }
+        audio.play().catch(() => {
+            notifyStarted();
+            finish();
+        });
         // 入線放送などがすでに流れている場合も、メロディ開始時から減衰する。
         if (activeBroadcastCount > 0) fadeDepartureMelody(MELODY_DUCK_VOLUME);
         // 指定コーラス数分の再生時間で停止
         setTimeout(finish, duration * choruses * 1000);
     };
 
+    // `play()` is not the audible start time on every output device.
+    audio.addEventListener('playing', notifyStarted, { once: true });
     audio.onloadedmetadata = startPlayback;
-    audio.onerror = function () { finish(); };
+    audio.onerror = function () { notifyStarted(); finish(); };
 
     // メタデータが既に読み込まれている場合（プリロード済み）
     if (audio.readyState >= 1) {
@@ -1158,8 +1192,10 @@ function playDepartureMelody(platform, onComplete) {
 // ============================================================
 
 function startBroadcast(platform, train) {
-    if (broadcastState.active) return;
-    broadcastState.active = true;
+    // 停車中放送などとは独立して、発車放送は必ず開始する。
+    // 同じ発車放送だけは重複させない。
+    if (departureBroadcastActive) return;
+    departureBroadcastActive = true;
 
     // 発車メロディを再生（独立して流れる）
     playDepartureMelody(platform, () => {
@@ -1167,15 +1203,15 @@ function startBroadcast(platform, train) {
     });
 
     // 放送開始2秒前に、発車メロディーを0.5秒かけて50%まで下げる。
-    setTimeout(() => fadeDepartureMelody(MELODY_DUCK_VOLUME),
+    scheduleFromMelodyStart(() => fadeDepartureMelody(MELODY_DUCK_VOLUME),
         Math.max(0, BROADCAST_DELAY_MS - MELODY_DUCK_LEAD_MS));
 
     // メロディ開始から6.5秒後に放送開始
-    setTimeout(() => {
-        if (!broadcastState.active) return;
+    scheduleFromMelodyStart(() => {
+        if (!departureBroadcastActive) return;
 
         const onBroadcastFinished = () => {
-            broadcastState.active = false;
+            departureBroadcastActive = false;
             // 放送終了2秒後に、メロディーを0.5秒かけて通常音量へ戻す。
             restoreMelodyAfterBroadcast();
         };

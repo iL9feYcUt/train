@@ -40,7 +40,7 @@ window.DEBUG_TRAINS = [
      },
     {
         platform: 21,
-        time: '21:52',
+        time: '21:46',
         service: 'なすの',
         number: '8530E',
         displayNumber: '531',
